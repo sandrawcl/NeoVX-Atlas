@@ -154,6 +154,24 @@ body.classic-mode #camtray,body.classic-mode #camBtn{display:none!important}
 .cam-stage{position:relative;width:100%;aspect-ratio:16/10;border-radius:11px;overflow:hidden;background:#0a0b10;border:1px solid #2d2f3b}
 .cam-stage video{display:none}
 .cam-stage canvas{width:100%;height:100%;display:block;object-fit:cover}
+.cam-stage-tools{position:absolute;top:8px;right:8px;display:flex;gap:5px;z-index:2}
+.cam-stage-tools button{min-height:30px;height:30px;padding:0 8px;font-size:.76rem;border-radius:7px;background:#0f1017d8;border:1px solid #3c3e4f;color:#e7e6f8;backdrop-filter:blur(6px)}
+.cam-stage-tools button:hover{background:#232535;border-color:var(--brand);color:#fff}
+.cam-stage.big{position:fixed;inset:12px;z-index:25;aspect-ratio:auto;width:auto;height:auto;border-radius:16px;border:1px solid #4c4f66;box-shadow:0 0 0 24px #07080ce8}
+.cam-stage.big .cam-stage-tools button{min-height:34px;height:34px;padding:0 11px;font-size:.83rem}
+.cam-stage-modes{display:none;background:#0f1017d8;border:1px solid #3c3e4f;border-radius:8px;padding:2px;gap:2px;backdrop-filter:blur(6px)}
+.cam-stage.big .cam-stage-modes{display:inline-flex}
+.cam-stage-modes button{min-height:28px;height:28px;padding:0 10px;font-size:.8rem;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--desc)}
+.cam-stage-modes button.on{background:#bca6ff2c;color:#f4f0ff;border-color:#bca6ff66}
+
+.cam-stage-hud{display:none;position:absolute;left:14px;right:14px;bottom:14px;z-index:2;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));padding:10px 14px;border-radius:12px;background:#0f1017dc;border:1px solid #353746;backdrop-filter:blur(8px)}
+.cam-stage.big .cam-stage-hud{display:grid}
+.cam-hud-item{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:#e8e7f6}
+.cam-hud-top{display:flex;justify-content:space-between;gap:6px}
+.cam-hud-top .mono{color:var(--ice)}
+.cam-hud-bar{height:5px;border-radius:5px;background:#2a2c38;overflow:hidden}
+.cam-hud-bar>i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--brand),var(--ice))}
+
 .cam-badge{position:absolute;top:9px;left:9px;display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;background:#0f1017d8;border:1px solid #353746;font-size:.76rem;color:#d8daf0;backdrop-filter:blur(6px)}
 .cam-badge i{width:7px;height:7px;border-radius:50%;background:#6b6e82;display:inline-block}
 .cam-badge.live i{background:var(--ice);box-shadow:0 0 8px var(--ice)}
@@ -285,10 +303,19 @@ header{background:#111217ee;backdrop-filter:blur(18px);position:sticky;top:0;z-i
         <button id="camModePose" role="tab" aria-selected="false" title="MediaPipe AI 33 點骨架追蹤（需網路載入模型）">AI 骨架</button>
       </div>
     </div>
-    <div class="cam-stage">
+    <div class="cam-stage" id="camStage">
       <video id="camVideo" playsinline="" muted="" autoplay=""></video>
       <canvas id="camCanvas" aria-label="鏡頭追蹤預覽"></canvas>
       <div class="cam-badge" id="camBadge"><i></i><span id="camStatus">尚未開啟鏡頭</span></div>
+      <div class="cam-stage-tools">
+        <div class="cam-stage-modes" role="tablist" aria-label="追蹤模式">
+          <button id="camStageMotion" class="on" role="tab" aria-selected="true">離線動態</button>
+          <button id="camStagePose" role="tab" aria-selected="false">AI 骨架</button>
+        </div>
+        <button id="camPopout" title="跳出獨立新視窗，方便拖到外接螢幕給舞者看"><i data-i="popout" data-s="14"></i><span id="camPopLbl">跳出視窗</span></button>
+        <button id="camExpand" title="在目前頁面放大成全畫面"><i data-i="expand" data-s="14"></i><span id="camExpLbl">放大</span></button>
+      </div>
+      <div class="cam-stage-hud" id="camHud"></div>
     </div>
     <div class="cam-actions">
       <button class="prime" id="camToggle"><i data-i="cam" data-s="16"></i>開啟鏡頭</button>
@@ -366,7 +393,8 @@ const iconpaths={
  midi:'<circle cx="12" cy="12" r="9.5"/><path stroke-width="2.5" d="M6.8 12h.01M8.5 8h.01M12 6.5h.01M15.5 8h.01M17.2 12h.01"/><path d="M10.5 21v-3h3v3"/>',
  check:'<path d="m4 12 5 5L20 6"/>',trash:'<path d="M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3M10 10v7M14 10v7"/>',
  cam:'<rect x="2.5" y="6.5" width="13.5" height="11" rx="2.3"/><path d="m16 10.2 5.5-3.2v10L16 13.8"/>',
- book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22z"/><path d="M4 5.5V22M8 7h8M8 11h6"/>'
+ book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22z"/><path d="M4 5.5V22M8 7h8M8 11h6"/>',
+ popout:'<path d="M14 4h6v6M20 4l-9 9M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>'
 };
 function icon(i,size=18){return '<svg class="ico" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+iconpaths[i]+'</svg>'}
 $$('[data-i]').forEach(el=>el.outerHTML=icon(el.dataset.i,el.dataset.s));
@@ -470,6 +498,16 @@ const I18N={
   camFpsMotion:'離線動態',camFpsPoseHit:'AI 骨架 · 已偵測舞者',camFpsPoseWait:'AI 骨架 · 等待入鏡',
   camSimMotion:'模擬離線動態 · 運行中',camSimPose:'模擬 AI 骨架 · 運行中',
   camHintCanvas:'按「開啟鏡頭」或「模擬舞者」開始體感控制',
+  camPop:'跳出視窗',camPopClose:'關閉視窗',camExp:'放大',camShrink:'還原',
+  camPopBlocked:'瀏覽器攔截了彈出視窗，已改為目前頁面全畫面放大',
+  camPopOpened:'已跳出獨立舞者監看視窗，可自由拖拉或放到外接螢幕',
+  camEmbedTitle:'內嵌頁面限制了攝影機權限',
+  camEmbedBody:'<p>偵測到目前頁面位於內嵌框架中（例如 <strong>Google Sites 的內嵌程式碼</strong>）。由於 Google Sites 的外層框架未開放 <code>camera</code> 權限，即使你在 Chrome 網址列允許了攝影機，瀏覽器仍會在此處封鎖鏡頭。</p><p><strong>建議做法：</strong>下載離線版 HTML 直接在本機用 Chrome 開啟，或將檔案上傳至 GitHub Pages / Netlify Drop 等獨立 HTTPS 網址，再從 Google Sites 用按鈕「新分頁開啟」。</p>',
+  camEmbedDl:'下載離線版（本機直接開鏡頭）',
+  camEmbedSim:'先改用「模擬舞者」測試',
+  camErrNotFound:'找不到筆電鏡頭裝置，請確認攝影機已連接且未被停用。',
+  camErrBusy:'筆電鏡頭目前正被其他軟體（如視訊會議）佔用，請關閉後再試。',
+  camErrDenied:'攝影機權限遭拒絕。請點擊瀏覽器網址列左側圖示允許攝影機，再重試一次。',
   targets:{
    none:'關閉（未指定）',mix:'頻譜融合 (A ↔ B)',
    p0:'粒長 (ms)',p1:'密度 (/s)',p2:'散布 (%)',p3:'移調 (st)',
@@ -533,6 +571,16 @@ const I18N={
   camFpsMotion:'Offline Motion',camFpsPoseHit:'AI Pose · Dancer Detected',camFpsPoseWait:'AI Pose · Waiting for Dancer',
   camSimMotion:'Demo Motion · Running',camSimPose:'Demo AI Pose · Running',
   camHintCanvas:'Click Start Camera or Demo Dancer to begin',
+  camPop:'Pop-out',camPopClose:'Close Window',camExp:'Expand',camShrink:'Restore',
+  camPopBlocked:'Popup blocked by browser — switched to full-screen overlay instead',
+  camPopOpened:'Opened dancer monitor in a new window (drag to another screen anytime)',
+  camEmbedTitle:'Camera Blocked by Embedded Frame',
+  camEmbedBody:'<p>This page is running inside an embedded iframe (such as <strong>Google Sites Embed Code</strong>). Because the outer frame omits the <code>camera</code> permission policy, Chrome blocks webcam access even after you allow the site.</p><p><strong>Recommended fix:</strong> Download the offline HTML and open it locally in Chrome, or host it on a standalone HTTPS URL (e.g. GitHub Pages / Netlify Drop) and link to it in a new tab from Google Sites.</p>',
+  camEmbedDl:'Download Offline App (Use Webcam Locally)',
+  camEmbedSim:'Try Demo Dancer Instead',
+  camErrNotFound:'No webcam device found. Please check your camera connection.',
+  camErrBusy:'Your webcam is currently in use by another app. Close it and try again.',
+  camErrDenied:'Camera permission denied. Allow camera access in your browser address bar and retry.',
   targets:{
    none:'Off (Unassigned)',mix:'Spectral Morph (A ↔ B)',
    p0:'Grain Size (ms)',p1:'Density (/s)',p2:'Scatter (%)',p3:'Pitch Shift (st)',
@@ -1231,7 +1279,7 @@ window.addEventListener('keydown',e=>{
  e.preventDefault();if(e.repeat)return;
  if(idx>=0)noteOn(code,60+octave*12+idx);
  else if(code==='Space')togglePlay();else if(code==='KeyZ'||code==='KeyX')octaveSet(code==='KeyX'?1:-1);
- else if(code==='Escape'){if(panel.classList.contains('big'))$('#expand').click();else panic()}
+ else if(code==='Escape'){if($('#camStage').classList.contains('big'))toggleCamExpand(false);else if(panel.classList.contains('big'))$('#expand').click();else panic()}
  else if(e.key==='?')$('#help').click()
 });
 window.addEventListener('keyup',e=>noteOff(e.code));window.addEventListener('blur',allOff);
@@ -1548,7 +1596,8 @@ const MANUAL_ZH_HTML=`
 <ul>
 <li><strong>站距與鏡像</strong>：一般筆電內建鏡頭視角較窄，建議舞者距離筆電約 2.5 – 4 公尺以涵蓋全身；排練時開啟「鏡像」方便對位，正式演出可按「隱藏影像」節省效能。</li>
 <li><strong>光線選擇</strong>：暗場、強逆光或剪影燈光建議優先使用「離線動態」模式；均勻正面照明下「AI 骨架」對雙手高度與張合最精準。</li>
-<li><strong>攝影機權限</strong>：Chrome 開啟本機 HTML 通常可直接授權鏡頭；若在 Safari 或受限環境中無法啟動鏡頭，建議透過本機伺服器（localhost）或 HTTPS 開啟頁面。</li>
+<li><strong>舞者大畫面監看</strong>：點擊鏡頭預覽框右上角的「跳出視窗」可開啟獨立視窗（方便拖拉至外接螢幕或投影機，並支援全螢幕）；或按「放大」在目前頁面滿版顯示。</li>
+<li><strong>攝影機權限與 Google Sites</strong>：Google Sites 內嵌程式碼框架會封鎖攝影機權限，建議改由獨立 HTTPS 網址（如 GitHub Pages / Netlify）新分頁開啟，或下載離線版 HTML 直接在本機用 Chrome 開啟。</li>
 </ul>
 
 <h3>6. 素材匯入、取樣、錄音與專案管理</h3>
@@ -1609,7 +1658,8 @@ const MANUAL_EN_HTML=`
 <ul>
 <li><strong>Distance &amp; Mirroring</strong>: Built-in laptop webcams have narrow FOV—position the dancer roughly 2.5–4 m away for full-body framing. Keep <em>Mirror</em> on during rehearsal and use <em>Hide Video</em> on stage to save CPU.</li>
 <li><strong>Lighting</strong>: Prefer <em>Offline Motion</em> for dark/backlit theatrical cues and <em>AI Pose</em> when front lighting clearly defines arms and torso.</li>
-<li><strong>Camera Permissions</strong>: Chrome generally allows webcam access from local HTML files; on Safari or stricter browsers, serve the file over <code>localhost</code> or HTTPS.</li>
+<li><strong>Dancer Monitor Pop-out &amp; Expand</strong>: Click <em>Pop-out</em> on the camera preview to open a dedicated resizable window (with Fullscreen button for external displays), or click <em>Expand</em> for a full-viewport view.</li>
+<li><strong>Camera Permissions &amp; Google Sites</strong>: Google Sites embed iframes block webcam permissions. Host the downloaded HTML on a standalone HTTPS URL (e.g. GitHub Pages / Netlify) and open it in a new tab, or open the offline HTML locally in Chrome.</li>
 </ul>
 
 <h3>6. Importing Audio, Mic Sampling, Recording &amp; Projects</h3>
@@ -1751,6 +1801,10 @@ const camState={
  fpsFrames:0,
  fpsTime:0,
  fps:0,
+ popWin:null,
+ popCanvas:null,
+ popCtx:null,
+ popHud:null,
  motionBox:null,
  motionCenter:[.5,.5],
  latestPose:null,
@@ -1794,10 +1848,25 @@ function camSyncBtn(){
  $('#camMirror').classList.toggle('on',camState.mirror);
  $('#camHideVideo').classList.toggle('on',camState.hideVideo);
  $('#camHideVideo').textContent=camState.hideVideo?T('showVid'):T('hideVid');
+ const exp=$('#camStage').classList.contains('big');
+ $('#camExpand').innerHTML=icon(exp?'shrink':'expand',14)+'<span id="camExpLbl">'+(exp?T('camShrink'):T('camExp'))+'</span>';
+ const popOpen=!!(camState.popWin&&!camState.popWin.closed);
+ $('#camPopout').classList.toggle('on',popOpen);
+ $('#camPopout').innerHTML=icon('popout',14)+'<span id="camPopLbl">'+(popOpen?T('camPopClose'):T('camPop'))+'</span>';
  $('#camModeMotion').classList.toggle('on',camState.mode==='motion');
  $('#camModeMotion').setAttribute('aria-selected',camState.mode==='motion');
  $('#camModePose').classList.toggle('on',camState.mode==='pose');
  $('#camModePose').setAttribute('aria-selected',camState.mode==='pose');
+ $('#camStageMotion').classList.toggle('on',camState.mode==='motion');
+ $('#camStageMotion').setAttribute('aria-selected',camState.mode==='motion');
+ $('#camStagePose').classList.toggle('on',camState.mode==='pose');
+ $('#camStagePose').setAttribute('aria-selected',camState.mode==='pose');
+ if(camState.popWin&&!camState.popWin.closed){
+  const pm=camState.popWin.document.getElementById('pModeMotion');
+  const pp=camState.popWin.document.getElementById('pModePose');
+  if(pm){pm.classList.toggle('on',camState.mode==='motion');pm.textContent=T('modeMotion')}
+  if(pp){pp.classList.toggle('on',camState.mode==='pose');pp.textContent=T('modePose')}
+ }
 }
 function renderCamMappings(){
  const list=$('#camMapList');list.replaceChildren();
@@ -1827,6 +1896,17 @@ function renderCamMappings(){
   rngEl.oninput=()=>{m.depth=+rngEl.value;dVal.textContent=m.depth+'%';camSliderStyle(rngEl)};
   list.append(row);
  }
+ renderCamHud();
+}
+function renderCamHud(){
+ const hud=$('#camHud');if(!hud)return;
+ const dims=camDimsByMode[camState.mode],cfg=camState.maps[camState.mode];
+ hud.innerHTML=dims.map(dim=>{
+  const m=cfg[dim.id],tgt=(m&&m.on&&m.target!=='none')?I18N[lang].targets[m.target]:'—';
+  const pct=Math.round((camState.val[dim.id]??0)*100);
+  return '<div class="cam-hud-item"><div class="cam-hud-top"><span>'+I18N[lang].dims[dim.id]+'</span><span class="mono" data-hval="'+dim.id+'">'+pct+'%</span></div><div class="cam-hud-bar"><i data-hbar="'+dim.id+'" style="width:'+pct+'%"></i></div><span style="font-size:.71rem;color:#9a9cb2">'+tgt+'</span></div>';
+ }).join('');
+ syncPopHud();
 }
 function applyCamPreset(kind){
  const cfg=camState.maps[camState.mode];
@@ -1895,6 +1975,16 @@ function applyCamOutputs(now){
   const bEl=document.querySelector('[data-cbar="'+dim.id+'"]');
   if(vEl)vEl.textContent=pct+'%';
   if(bEl)bEl.style.width=pct+'%';
+  const hv=document.querySelector('[data-hval="'+dim.id+'"]');
+  const hb=document.querySelector('[data-hbar="'+dim.id+'"]');
+  if(hv)hv.textContent=pct+'%';
+  if(hb)hb.style.width=pct+'%';
+  if(camState.popWin&&!camState.popWin.closed){
+   const pv=camState.popWin.document.getElementById('pv_'+dim.id);
+   const pb=camState.popWin.document.getElementById('pb_'+dim.id);
+   if(pv)pv.textContent=pct+'%';
+   if(pb)pb.style.width=pct+'%';
+  }
   const m=cfg[dim.id];
   if(!m||!m.on||m.target==='none')continue;
   let u=m.invert?1-sm:sm;
@@ -2022,6 +2112,20 @@ function processPoseFrame(video,now){
  camState.raw.bodySpread=bodySpread;
  camState.raw.bodySpeed=speed;
 }
+function mirrorToPopout(){
+ if(!camState.popWin||camState.popWin.closed){if(camState.popWin){camState.popWin=null;camState.popCanvas=null;camState.popCtx=null;camSyncBtn()}return}
+ const pc=camState.popCanvas,pctx=camState.popCtx,src=$('#camCanvas');
+ if(!pc||!pctx||!src||!src.width||!src.height)return;
+ const w=pc.clientWidth||960,h=pc.clientHeight||540,dpr=Math.min(camState.popWin.devicePixelRatio||1,2);
+ const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
+ if(pc.width!==cw||pc.height!==ch){pc.width=cw;pc.height=ch}
+ pctx.setTransform(dpr,0,0,dpr,0,0);
+ pctx.fillStyle='#0a0b10';pctx.fillRect(0,0,w,h);
+ const ar=src.width/src.height,war=w/h;
+ let dw=w,dh=h,dx=0,dy=0;
+ if(ar>war){dh=w/ar;dy=(h-dh)/2}else{dw=h*ar;dx=(w-dw)/2}
+ pctx.drawImage(src,dx,dy,dw,dh);
+}
 function drawCamCanvas(video,heat,now){
  const cv=$('#camCanvas'),w=cv.clientWidth||320,h=cv.clientHeight||200;
  const c=sz(cv,w,h);
@@ -2054,6 +2158,7 @@ function drawCamCanvas(video,heat,now){
   for(const [x,y,col] of [[cx,headY,'#f0ecff'],[rw[0],rw[1],'#ffac7b'],[lw[0],lw[1],'#9df2dd'],[cx,hipY,'#bca6ff']]){
    dot(c,x,y,5,col);ring(c,x,y,9,col+'66',1.2);
   }
+  mirrorToPopout();
   return;
  }
  if(!camState.running||!video||video.readyState<2){
@@ -2063,6 +2168,7 @@ function drawCamCanvas(video,heat,now){
   c.fillStyle='#787b92';c.font='500 13px '+getComputedStyle(document.body).fontFamily;
   c.textAlign='center';c.textBaseline='middle';
   c.fillText(T('camHintCanvas'),w/2,h/2);
+  mirrorToPopout();
   return;
  }
  if(!camState.hideVideo){
@@ -2111,6 +2217,7 @@ function drawCamCanvas(video,heat,now){
    dot(c,p[0],p[1],hi?5.2:3.2,idx===16?'#ffac7b':idx===15?'#9df2dd':'#f4f2ff');
   }
  }
+ mirrorToPopout();
 }
 function camLoop(now){
  if(!camState.running&&!camState.sim){camState.raf=0;return}
@@ -2151,15 +2258,31 @@ function camLoop(now){
  }
  drawCamCanvas(video,heat,now);
 }
+function isInIframe(){
+ try{return window.self!==window.top}catch{return true}
+}
+function showCamEmbedDialog(){
+ dialog('camembed',T('camEmbedTitle'),T('camEmbedBody')+'<div class="stack" style="margin-top:16px"><button class="prime" id="ceDl">'+icon('download',16)+T('camEmbedDl')+'</button><button class="soft" id="ceSim">'+T('camEmbedSim')+'</button></div>');
+ $('#ceDl').onclick=()=>{download(new Blob([originalHTML],{type:'text/html;charset=utf-8'}),'NeoVX_Atlas_Dual_Bilingual.html');closeD()};
+ $('#ceSim').onclick=()=>{closeD();if(!camState.sim)toggleSim()};
+}
 async function startCamera(){
  if(camState.running)return;
  if(!navigator.mediaDevices?.getUserMedia){
+  if(isInIframe()){showCamEmbedDialog();return}
   notify(T('camNoApi'),4200);
   return;
  }
  stopSim();
  try{
-  const stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:400},facingMode:'user'},audio:false});
+  let stream;
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:400},facingMode:'user'},audio:false});
+  }catch(firstErr){
+   if(firstErr&&(firstErr.name==='OverconstrainedError'||firstErr.name==='TypeError'||firstErr.name==='NotFoundError')){
+    stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+   }else throw firstErr;
+  }
   camState.stream=stream;
   const video=$('#camVideo');
   video.srcObject=stream;
@@ -2176,8 +2299,19 @@ async function startCamera(){
   if(!camState.raf)camState.raf=requestAnimationFrame(camLoop);
   notify(T('camStarted'),3000);
  }catch(e){
-  console.warn(e);
-  notify(T('camErr'),4500);
+  console.warn('Camera error:',e);
+  const name=e?.name||'',msg=String(e?.message||'').toLowerCase();
+  if(isInIframe()&&(name==='NotAllowedError'||name==='SecurityError'||msg.includes('policy')||msg.includes('permission'))){
+   showCamEmbedDialog();
+  }else if(name==='NotFoundError'||name==='DevicesNotFoundError'){
+   notify(T('camErrNotFound'),4800);
+  }else if(name==='NotReadableError'||name==='TrackStartError'){
+   notify(T('camErrBusy'),4800);
+  }else if(name==='NotAllowedError'||name==='PermissionDeniedError'){
+   notify(T('camErrDenied'),5000);
+  }else{
+   notify(T('camErr'),4500);
+  }
  }
 }
 function stopCamera(){
@@ -2225,6 +2359,57 @@ async function setCamMode(mode,silent=false){
  }
  if(!silent)notify(mode==='pose'?T('modeToPose'):T('modeToMotion'),2000);
 }
+
+function toggleCamExpand(force){
+ const st=$('#camStage');
+ const on=typeof force==='boolean'?force:!st.classList.contains('big');
+ st.classList.toggle('big',on);
+ document.body.style.overflow=on?'hidden':'';
+ camSyncBtn();
+ drawCamCanvas(camState.running?$('#camVideo'):null,null,performance.now());
+}
+function syncPopHud(){
+ if(!camState.popWin||camState.popWin.closed||!camState.popHud)return;
+ const dims=camDimsByMode[camState.mode],cfg=camState.maps[camState.mode];
+ camState.popHud.innerHTML=dims.map(dim=>{
+  const m=cfg[dim.id],tgt=(m&&m.on&&m.target!=='none')?I18N[lang].targets[m.target]:'—';
+  const pct=Math.round((camState.val[dim.id]??0)*100);
+  return '<div class="item"><div class="top"><span>'+I18N[lang].dims[dim.id]+'</span><span class="mono" id="pv_'+dim.id+'">'+pct+'%</span></div><div class="bar"><i id="pb_'+dim.id+'" style="width:'+pct+'%"></i></div><div class="sub">'+tgt+'</div></div>';
+ }).join('');
+}
+function closePopout(){
+ if(camState.popWin&&!camState.popWin.closed)try{camState.popWin.close()}catch{}
+ camState.popWin=null;camState.popCanvas=null;camState.popCtx=null;camState.popHud=null;
+ camSyncBtn();
+}
+function toggleCamPopout(){
+ if(camState.popWin&&!camState.popWin.closed){closePopout();return}
+ const w=window.open('','NeoVXAtlasDancerView','width=1120,height=720,resizable=yes');
+ if(!w){
+  notify(T('camPopBlocked'),3400);
+  toggleCamExpand(true);
+  return;
+ }
+ w.document.open();
+ w.document.write('<!doctype html><html lang="'+(lang==='en'?'en':'zh-Hant-TW')+'"><head><meta charset="utf-8"><title>NeoVX Atlas · Dancer Monitor</title><style>*{box-sizing:border-box}html,body{margin:0;height:100%;background:#090a0f;color:#f1f1f6;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif;overflow:hidden;display:flex;flex-direction:column}.bar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#12131b;border-bottom:1px solid #2b2d3a;gap:10px}.brand{font-weight:700;letter-spacing:-.4px;color:#e6ddff}.btns{display:flex;gap:8px}button{background:#22232f;color:#f0efff;border:1px solid #3a3c4e;border-radius:7px;padding:5px 11px;font:inherit;font-size:.82rem;cursor:pointer}button:hover{border-color:#bca6ff;background:#2e3042}.modes{display:inline-flex;background:#0d0e14;border:1px solid #353746;border-radius:8px;padding:2px;gap:2px}.modes button{background:transparent;border:1px solid transparent;color:#a7a8b9;padding:4px 10px}.modes button.on{background:#bca6ff2c;color:#f4f0ff;border-color:#bca6ff66}.stage{flex:1;min-height:0;position:relative;background:#08090e}canvas{width:100%;height:100%;display:block}.hud{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;padding:10px 14px;background:#11121a;border-top:1px solid #2a2c38}.item{display:flex;flex-direction:column;gap:4px}.top{display:flex;justify-content:space-between;font-size:.82rem}.mono{font-family:ui-monospace,Menlo,monospace;color:#9df2dd}.barw,.bar{}.item .bar{height:5px;border-radius:5px;background:#282a36;overflow:hidden;padding:0;border:0}.item .bar>i{display:block;height:100%;background:linear-gradient(90deg,#bca6ff,#9df2dd)}.sub{font-size:.73rem;color:#9a9cb2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style></head><body><div class="bar"><span class="brand">NeoVX Atlas · '+(lang==='en'?'Dancer Monitor':'舞者監看視窗')+'</span><div class="btns"><div class="modes"><button id="pModeMotion" class="'+(camState.mode==='motion'?'on':'')+'">'+T('modeMotion')+'</button><button id="pModePose" class="'+(camState.mode==='pose'?'on':'')+'">'+T('modePose')+'</button></div><button id="pMirror">'+(lang==='en'?'Mirror':'鏡像')+'</button><button id="pFs">'+(lang==='en'?'Fullscreen':'全螢幕')+'</button></div></div><div class="stage"><canvas id="pc"></canvas></div><div class="hud" id="phud"></div></body></html>');
+ w.document.close();
+ camState.popWin=w;
+ camState.popCanvas=w.document.getElementById('pc');
+ camState.popCtx=camState.popCanvas.getContext('2d');
+ camState.popHud=w.document.getElementById('phud');
+ w.document.getElementById('pModeMotion').onclick=()=>setCamMode('motion');
+ w.document.getElementById('pModePose').onclick=()=>setCamMode('pose');
+ w.document.getElementById('pMirror').onclick=()=>{camState.mirror=!camState.mirror;camSyncBtn()};
+ w.document.getElementById('pFs').onclick=()=>{
+  if(!w.document.fullscreenElement)w.document.documentElement.requestFullscreen?.().catch(()=>{});
+  else w.document.exitFullscreen?.().catch(()=>{});
+ };
+ w.onbeforeunload=()=>{camState.popWin=null;camState.popCanvas=null;camState.popCtx=null;camState.popHud=null;camSyncBtn()};
+ syncPopHud();camSyncBtn();
+ drawCamCanvas(camState.running?$('#camVideo'):null,null,performance.now());
+ notify(T('camPopOpened'),2600);
+}
+
 function initCamUI(){
  renderCamMappings();camSyncBtn();
  [$('#camSens'),$('#camSmooth'),$('#camGate')].forEach(camSliderStyle);
@@ -2241,13 +2426,17 @@ function initCamUI(){
  $('#camSim').onclick=toggleSim;
  $('#camModeMotion').onclick=()=>setCamMode('motion');
  $('#camModePose').onclick=()=>setCamMode('pose');
+ $('#camStageMotion').onclick=()=>setCamMode('motion');
+ $('#camStagePose').onclick=()=>setCamMode('pose');
  $('#camMirror').onclick=()=>{camState.mirror=!camState.mirror;camSyncBtn()};
  $('#camHideVideo').onclick=()=>{camState.hideVideo=!camState.hideVideo;camSyncBtn()};
+ $('#camPopout').onclick=toggleCamPopout;
+ $('#camExpand').onclick=()=>toggleCamExpand();
  $('#camSens').oninput=e=>{camState.sens=+e.target.value/100;$('#camSensVal').textContent=camState.sens.toFixed(1)+'x';camSliderStyle(e.target)};
  $('#camSmooth').oninput=e=>{camState.smooth=+e.target.value/100;$('#camSmoothVal').textContent=e.target.value+'%';camSliderStyle(e.target)};
  $('#camGate').oninput=e=>{camState.gate=+e.target.value/100;$('#camGateVal').textContent=e.target.value+'%';camSliderStyle(e.target)};
  $$('[data-campreset]').forEach(b=>b.onclick=()=>applyCamPreset(b.dataset.campreset));
- window.addEventListener('beforeunload',stopCamera);
+ window.addEventListener('beforeunload',()=>{stopCamera();closePopout()});
 }
 
 
@@ -2300,6 +2489,8 @@ function applyLang(nextLang,silent=false){
  $('#camMapTitle').textContent=T('camMapTitle');
  $('#camModeMotion').textContent=T('modeMotion');
  $('#camModePose').textContent=T('modePose');
+ $('#camStageMotion').textContent=T('modeMotion');
+ $('#camStagePose').textContent=T('modePose');
  $('#camMirror').textContent=T('mirror');
  $('#camSensLbl').textContent=T('sens');
  $('#camSmoothLbl').textContent=T('smooth');
